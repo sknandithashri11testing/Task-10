@@ -1,0 +1,73 @@
+Positive and Negative test cases sausedemo.py
+
+
+import time
+import pytest
+from urllib.parse import urlsplit
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+HOMEPAGE = "https://www.saucedemo.com/"
+DASHBOARD = "https://www.saucedemo.com/inventory.html"  # expected after valid login
+VALID_USER = ("standard_user", "secret_sauce")
+INVALID_USER = ("standard_user", "wrong_password")
+
+# ---------- helpers ----------
+def normalize_url(u: str) -> str:
+    """Normalize by removing default ports and ensuring trailing slash only on bare host."""
+    parts = urlsplit(u)
+    # add trailing slash only if path is empty
+    path = parts.path or "/"
+    return f"{parts.scheme}://{parts.netloc}{path}"
+
+def login(driver, username, password):
+    driver.get(HOMEPAGE)
+    wait = WebDriverWait(driver, 15)
+    wait.until(EC.visibility_of_element_located((By.ID, "user-name"))).send_keys(username)
+    driver.find_element(By.ID, "password").send_keys(password)
+    driver.find_element(By.ID, "login-button").click()
+
+# ---------- POSITIVE TESTS ----------
+@pytest.mark.positive
+def test_homepage_title_positive(driver):
+    driver.get(HOMEPAGE)
+    # Sauce Demo app title is "Swag Labs"
+    assert driver.title == "Swag Labs"
+
+@pytest.mark.positive
+def test_homepage_url_positive(driver):
+    driver.get(HOMEPAGE)
+    assert normalize_url(driver.current_url) == HOMEPAGE
+
+@pytest.mark.positive
+def test_dashboard_url_after_login_positive(driver):
+    login(driver, *VALID_USER)
+    WebDriverWait(driver, 10).until(EC.url_to_be(DASHBOARD))
+    assert driver.current_url == DASHBOARD
+
+# ---------- NEGATIVE TESTS ----------
+@pytest.mark.negative
+def test_homepage_title_negative(driver):
+    driver.get(HOMEPAGE)
+    # Title should not be some incorrect string
+    assert driver.title != "Sauce Labs"
+
+@pytest.mark.negative
+def test_homepage_url_negative(driver):
+    driver.get(HOMEPAGE)
+    # Should not accidentally be a legacy or wrong path
+    assert "/v1/" not in driver.current_url
+
+@pytest.mark.negative
+def test_dashboard_url_invalid_login_negative(driver):
+    # With invalid password, do NOT reach /inventory.html and show an error
+    login(driver, *INVALID_USER)
+    time.sleep(0.5)  # small settle
+    assert "/inventory.html" not in driver.current_url
+    # Verify error banner appears
+    err = WebDriverWait(driver, 10).until(
+        EC.visibility_of_element_located((By.CSS_SELECTOR, "[data-test='error']"))
+    )
+    assert "Epic sadface" in err.text
+``

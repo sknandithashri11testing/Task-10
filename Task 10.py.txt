@@ -1,0 +1,57 @@
+1. It fetchs the URL , Title , saves the Source.
+
+
+from selenium import webdriver
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+
+HOMEPAGE = "https://www.saucedemo.com/"
+USERNAME = "standard_user"   # per Sauce Demo docs/samples
+PASSWORD = "secret_sauce"    # per Sauce Demo docs/samples
+
+def main(headless: bool = True):
+    options = Options()
+    if headless:
+        options.add_argument("--headless=new")
+    options.add_argument("--window-size=1366,900")
+    options.add_argument("--disable-gpu")
+    options.add_argument("--no-sandbox")
+
+    driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+
+    try:
+        # 1) Visit homepage
+        driver.get(HOMEPAGE)
+
+        # 2) Login
+        wait = WebDriverWait(driver, 15)
+        wait.until(EC.visibility_of_element_located((By.ID, "user-name"))).send_keys(USERNAME)
+        driver.find_element(By.ID, "password").send_keys(PASSWORD)
+        driver.find_element(By.ID, "login-button").click()
+
+        # 3) Wait for dashboard (inventory page) to load
+        wait.until(EC.url_contains("/inventory.html"))
+
+        # 4) Fetch title and current URL
+        title = driver.title
+        current_url = driver.current_url
+
+        # 5) Extract entire page contents and save to text file
+        page_source = driver.page_source
+        with open("webpage_task_11.txt", "w", encoding="utf-8") as f:
+            f.write(page_source)
+
+        # Print for console visibility
+        print(f"Page Title: {title}")
+        print(f"Current URL: {current_url}")
+        print('Saved HTML to "webpage_task_11.txt"')
+
+    finally:
+        driver.quit()
+
+if __name__ == "__main__":
+    main(headless=True)
